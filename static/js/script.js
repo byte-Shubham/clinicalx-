@@ -644,3 +644,458 @@ function showToastV2(msg, type) {
     document.body.appendChild(div);
     setTimeout(() => div.remove(), 4000);
 }
+
+/* ============================================================
+   ClinicalX v2.1 — Tab routing + Batch + History
+   ============================================================ */
+
+// ── TAB SWITCHING ─────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'history') loadHistory();
+    });
+});
+
+// ── MODEL SELECTOR (Analyse tab) ──────────────────────────
+let selectedModelId = 'all';
+document.querySelectorAll('#modelCards .ms-card').forEach(card => {
+    card.addEventListener('click', () => {
+        document.querySelectorAll('#modelCards .ms-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        selectedModelId = card.dataset.model;
+    });
+});
+
+// Patch upload to send model_id
+const _origFetch = window._clinicalxUpload;
+document.getElementById('fileInput')?.addEventListener('change', e => {
+    if (e.target.files[0]) currentFile = e.target.files[0];
+});
+
+// ── BATCH ─────────────────────────────────────────────────
+let batchFiles    = [];
+let batchResults  = [];
+let batchModelId  = 'all';
+
+// Batch model selector
+document.querySelectorAll('#batchModelCards .ms-card').forEach(card => {
+    card.addEventListener('click', () => {
+        document.querySelectorAll('#batchModelCards .ms-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        batchModelId = card.dataset.model;
+    });
+});
+
+// Batch upload zone
+const batchZone  = document.getElementById('batchUploadZone');
+const batchInput = document.getElementById('batchFileInput');
+
+document.getElementById('batchSelectBtn')?.addEventListener('click', e => { e.stopPropagation(); batchInput?.click(); });
+batchZone?.addEventListener('click', () => batchInput?.click());
+batchZone?.addEventListener('dragover', e => { e.preventDefault(); batchZone.classList.add('drag-over'); });
+batchZone?.addEventListener('dragleave', () => batchZone.classList.remove('drag-over'));
+batchZone?.addEventListener('drop', e => {
+    e.preventDefault(); batchZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) setBatchFiles(Array.from(e.dataTransfer.files));
+});
+batchInput?.addEventListener('change', e => {
+    if (e.target.files.length) setBatchFiles(Array.from(e.target.files));
+});
+
+function setBatchFiles(files) {
+    batchFiles = files.slice(0, 10);
+    const hint = document.getElementById('batchHint');
+    if (hint) {
+        if (files.length > 10) { hint.textContent = `⚠ Only first 10 of ${files.length} files will be processed.`; hint.style.color = '#ffcc80'; }
+        else { hint.textContent = `✓ ${batchFiles.length} file(s) queued`; hint.style.color = 'var(--accent)'; }
+    }
+
+    // Build queue list
+    const list = document.getElementById('batchFileList');
+    if (list) {
+        list.innerHTML = '';
+        batchFiles.forEach((f, i) => {
+            list.innerHTML += `
+                <div class="batch-file-item" id="bfi-${i}">
+                    <span class="bfi-idx">${String(i+1).padStart(2,'0')}</span>
+                    <span class="bfi-name">${f.name}</span>
+                    <span class="bfi-size">${(f.size/1024).toFixed(0)} KB</span>
+                    <span class="bfi-status pending" id="bfi-status-${i}">Pending</span>
+                </div>`;
+        });
+    }
+
+    document.getElementById('batchQueueWrap').style.display = 'block';
+    document.getElementById('batchResults').style.display   = 'none';
+
+    // Update tab badge
+    const badge = document.getElementById('batchBadge');
+    if (badge) { badge.textContent = batchFiles.length; badge.style.display = 'inline-flex'; }
+}
+
+document.getElementById('runBatchBtn')?.addEventListener('click', runBatch);
+
+function runBatch() {
+    if (!batchFiles.length) return;
+
+    const fd = new FormData();
+    batchFiles.forEach(f => fd.append('files', f));
+    fd.append('model_id', batchModelId);
+
+    document.getElementById('batchLoader').style.display  = 'flex';
+    document.getElementById('batchResults').style.display = 'none';
+
+    let elapsed = 0;
+    const ticker = setInterval(() => {
+        elapsed++;
+        const el = document.getElementById('batchLoaderText');
+        if (el) el.textContent = `Processing ${batchFiles.length} file(s)… ${elapsed}s`;
+    }, 1000);
+
+    fetch('/api/batch', { method: 'POST', body: fd })
+        .then(r => r.ok ? r.json() : r.json().then(d => { throw new Error(d.error || 'Batch failed'); }))
+        .then(data => {
+            clearInterval(ticker);
+            document.getElementById('batchLoader').style.display = 'none';
+            if (data.success) renderBatchResults(data.results);
+            else throw new Error(data.error || 'Batch failed');
+        })
+        .catch(err => {
+            clearInterval(ticker);
+            document.getElementById('batchLoader').style.display = 'none';
+            showToast(err.message, 'error');
+        });
+}
+
+function renderBatchResults(results) {
+    batchResults = results;
+    document.getElementById('batchResults').style.display = 'block';
+    const tbody = document.getElementById('batchTbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    results.forEach((r, i) => {
+        // Update queue status
+        const statusEl = document.getElementById('bfi-status-' + i);
+        if (statusEl) { statusEl.className = 'bfi-status ' + (r.error ? 'error' : 'done'); statusEl.textContent = r.error ? 'Error' : 'Done'; }
+
+        if (r.error) {
+            tbody.innerHTML += `
+                <tr>
+                    <td style="font-family:var(--mono);font-size:11px;color:var(--text-3)">${String(i+1).padStart(2,'0')}</td>
+                    <td style="font-family:var(--mono);font-size:12px;color:var(--text)">${r.filename}</td>
+                    <td colspan="4" style="font-family:var(--mono);font-size:11px;color:#ff9999">Error: ${r.error}</td>
+                </tr>`;
+            return;
+        }
+
+        const pct   = (r.top_confidence * 100).toFixed(1);
+        const level = r.alert ? r.alert.level : 'low';
+        const thumb = r.original_image ? `<img src="${r.original_image}" class="preview-thumb" alt="preview">` : '—';
+        tbody.innerHTML += `
+            <tr>
+                <td style="font-family:var(--mono);font-size:11px;color:var(--text-3)">${String(i+1).padStart(2,'0')}</td>
+                <td style="font-family:var(--mono);font-size:12px;color:var(--text);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.filename}">${r.filename}</td>
+                <td style="font-family:var(--sans);font-weight:600;color:var(--text)">${r.top_class}</td>
+                <td style="font-family:var(--mono);font-weight:700;color:var(--text)">${pct}%</td>
+                <td><span class="alert-pill ${level}">${level.toUpperCase()}</span></td>
+                <td>${thumb}</td>
+            </tr>`;
+    });
+
+    setTimeout(() => document.getElementById('batchResults').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+
+// CSV Export
+document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
+    if (!batchResults.length) return;
+    const rows = [['#', 'Filename', 'Top Pathology', 'Confidence', 'Alert Level', 'Model']];
+    batchResults.forEach((r, i) => {
+        if (r.error) rows.push([i+1, r.filename, 'ERROR', '', '', r.error]);
+        else rows.push([i+1, r.filename, r.top_class, (r.top_confidence*100).toFixed(2)+'%', r.alert?.level||'', r.model_label||'']);
+    });
+    const csv  = rows.map(row => row.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = `ClinicalX_Batch_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('CSV exported!', 'ok');
+});
+
+// Batch reset
+document.getElementById('batchResetBtn')?.addEventListener('click', () => {
+    batchFiles = []; batchResults = [];
+    document.getElementById('batchQueueWrap').style.display = 'none';
+    document.getElementById('batchResults').style.display   = 'none';
+    if (batchInput) batchInput.value = '';
+    const hint = document.getElementById('batchHint');
+    if (hint) hint.textContent = '';
+    const badge = document.getElementById('batchBadge');
+    if (badge) badge.style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// ── HISTORY ───────────────────────────────────────────────
+function loadHistory() {
+    fetch('/api/history')
+        .then(r => r.json())
+        .then(data => renderHistory(data.history || []))
+        .catch(() => showToast('Could not load history', 'error'));
+}
+
+function renderHistory(history) {
+    const el = document.getElementById('historyContent');
+    if (!el) return;
+
+    // Update badge
+    const badge = document.getElementById('historyBadge');
+    if (badge) {
+        if (history.length > 0) { badge.textContent = history.length; badge.style.display = 'inline-flex'; }
+        else badge.style.display = 'none';
+    }
+
+    if (!history.length) {
+        el.innerHTML = `<div class="empty-state">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" opacity=".25"/><polyline points="12 6 12 12 16 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".25"/></svg>
+            <p>No analyses yet. Go to the Analyse tab and upload an X-ray.</p>
+        </div>`;
+        return;
+    }
+
+    el.innerHTML = '<div class="history-list">' + history.map((item, i) => {
+        const pct   = item.top_confidence ? (item.top_confidence * 100).toFixed(1) : '—';
+        const thumb = item.original_image
+            ? `<img src="${item.original_image}" class="history-thumb" alt="thumb">`
+            : `<div class="history-thumb"></div>`;
+        return `
+            <div class="history-item">
+                ${thumb}
+                <div class="history-info">
+                    <div class="history-name">${item.filename || '—'}</div>
+                    <div class="history-meta">${item.timestamp || ''} &nbsp;·&nbsp; ${item.model_label || 'DenseNet121'} &nbsp;·&nbsp; ${(item.file_type||'').toUpperCase()}</div>
+                </div>
+                <div class="history-right">
+                    <div class="history-pred">${item.top_class || '—'}</div>
+                    <div class="history-conf">${pct}%</div>
+                </div>
+            </div>`;
+    }).join('') + '</div>';
+}
+
+document.getElementById('refreshHistoryBtn')?.addEventListener('click', loadHistory);
+
+document.getElementById('clearHistoryBtn')?.addEventListener('click', () => {
+    fetch('/api/history/clear', { method: 'POST' })
+        .then(() => {
+            loadHistory();
+            const badge = document.getElementById('historyBadge');
+            if (badge) badge.style.display = 'none';
+            showToast('History cleared', 'ok');
+        })
+        .catch(() => showToast('Could not clear history', 'error'));
+});
+
+// ── TOAST ─────────────────────────────────────────────────
+function showToast(msg, type) {
+    const c = { error: '#ff6b6b', ok: 'var(--accent)', info: '#80aaff' };
+    const div = document.createElement('div');
+    div.style.cssText = `
+        position:fixed;top:80px;right:24px;z-index:9999;
+        background:var(--surface);
+        border:1px solid ${c[type]||c.info};
+        border-left:4px solid ${c[type]||c.info};
+        border-radius:10px;padding:12px 18px;
+        color:var(--text);font-family:var(--mono);font-size:12px;
+        max-width:320px;box-shadow:0 8px 32px rgba(0,0,0,0.4);
+        animation:fadeUp 300ms ease both;`;
+    div.textContent = msg;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 4000);
+}
+
+/* ============================================================
+   COMPARE TAB
+   ============================================================ */
+
+const MODEL_INFO = {
+    all:      { label: 'All Datasets',   desc: 'NIH + CheXpert + MIMIC + PadChest' },
+    chex:     { label: 'CheXpert',       desc: 'Stanford CheXpert dataset' },
+    nih:      { label: 'NIH ChestX-ray', desc: 'NIH 14-class dataset' },
+    mimic_nb: { label: 'MIMIC NB',       desc: 'MIMIC-CXR NegBio labels' },
+};
+
+const compareZone   = document.getElementById('compareUploadZone');
+const compareInput  = document.getElementById('compareFileInput');
+const compareLoader = document.getElementById('compareLoader');
+const compareResults= document.getElementById('compareResults');
+
+document.getElementById('compareSelectBtn')?.addEventListener('click', e => {
+    e.stopPropagation(); compareInput?.click();
+});
+compareZone?.addEventListener('click', () => compareInput?.click());
+compareZone?.addEventListener('dragover', e => { e.preventDefault(); compareZone.classList.add('drag-over'); });
+compareZone?.addEventListener('dragleave', () => compareZone.classList.remove('drag-over'));
+compareZone?.addEventListener('drop', e => {
+    e.preventDefault(); compareZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) runCompare(e.dataTransfer.files[0]);
+});
+compareInput?.addEventListener('change', e => {
+    if (e.target.files[0]) runCompare(e.target.files[0]);
+});
+
+function runCompare(file) {
+    const ext = '.' + file.name.split('.').pop().toLowerCase();
+    const hint = document.getElementById('compareHint');
+    if (!['.jpg','.jpeg','.png','.dcm'].includes(ext)) {
+        if (hint) { hint.textContent = '❌ Invalid file type'; hint.style.color = '#ff6b6b'; }
+        return;
+    }
+    if (hint) { hint.textContent = `✓ ${file.name}`; hint.style.color = 'var(--accent)'; }
+
+    compareLoader.style.display  = 'flex';
+    compareResults.style.display = 'none';
+    compareZone.style.opacity    = '0.4';
+    compareZone.style.pointerEvents = 'none';
+
+    // Animate loader steps
+    let step = 1;
+    const stepEls = ['cls1','cls2','cls3','cls4'];
+    stepEls.forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (el) { el.classList.remove('active','done'); if (i===0) el.classList.add('active'); }
+    });
+    const stepTicker = setInterval(() => {
+        step++;
+        if (step > 4) { clearInterval(stepTicker); return; }
+        stepEls.forEach((id, i) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('active','done');
+            if (i < step-1) el.classList.add('done');
+            if (i === step-1) el.classList.add('active');
+        });
+        const lt = document.getElementById('compareLoaderText');
+        const labels = ['All Datasets','CheXpert','NIH ChestX-ray','MIMIC NB'];
+        if (lt) lt.textContent = `Running ${labels[step-1] || ''}…`;
+    }, 1800);
+
+    const fd = new FormData();
+    fd.append('file', file);
+
+    fetch('/api/compare', { method: 'POST', body: fd })
+        .then(r => r.ok ? r.json() : r.json().then(d => { throw new Error(d.error || 'Compare failed'); }))
+        .then(data => {
+            clearInterval(stepTicker);
+            compareLoader.style.display     = 'none';
+            compareZone.style.opacity       = '1';
+            compareZone.style.pointerEvents = '';
+            if (data.success) renderCompare(data);
+            else throw new Error(data.error);
+        })
+        .catch(err => {
+            clearInterval(stepTicker);
+            compareLoader.style.display     = 'none';
+            compareZone.style.opacity       = '1';
+            compareZone.style.pointerEvents = '';
+            showToast(err.message, 'error');
+        });
+}
+
+function renderCompare(data) {
+    compareResults.style.display = 'block';
+
+    // Original image
+    const origImg = document.getElementById('compareOriginalImg');
+    if (origImg && data.original_image) origImg.src = data.original_image;
+
+    const grid  = document.getElementById('compareGrid');
+    const tbody = document.getElementById('compareSummaryTbody');
+    if (!grid || !tbody) return;
+    grid.innerHTML  = '';
+    tbody.innerHTML = '';
+
+    const results = data.compare_results || {};
+
+    // Find the highest confidence across all models to highlight winner
+    let topConf = 0;
+    let topModelId = null;
+    Object.entries(results).forEach(([mid, res]) => {
+        if (!res.error && res.top_confidence > topConf) {
+            topConf = res.top_confidence;
+            topModelId = mid;
+        }
+    });
+
+    Object.entries(results).forEach(([mid, res]) => {
+        const info  = MODEL_INFO[mid] || { label: mid, desc: '' };
+        const isTop = mid === topModelId;
+
+        if (res.error) {
+            grid.innerHTML += `
+                <div class="compare-card">
+                    <div>
+                        <div class="compare-card-model">${info.label}</div>
+                        <div class="compare-card-desc">${info.desc}</div>
+                    </div>
+                    <div class="compare-error">⚠ ${res.error}</div>
+                </div>`;
+            return;
+        }
+
+        const pct  = (res.top_confidence * 100).toFixed(1);
+        const barW = Math.min(res.top_confidence * 100 * 5, 100).toFixed(1);
+
+        // Card
+        grid.innerHTML += `
+            <div class="compare-card ${isTop ? 'is-top' : ''}">
+                <div>
+                    <div class="compare-card-model">${info.label} ${isTop ? '★' : ''}</div>
+                    <div class="compare-card-desc">${info.desc}</div>
+                </div>
+                <div class="compare-img-frame">
+                    <img src="${res.heatmap || ''}" alt="Heatmap ${mid}">
+                </div>
+                <div>
+                    <div class="compare-pathology">${res.top_class}</div>
+                    <div class="compare-conf">${pct}%</div>
+                    <div class="compare-mini-bar-wrap" style="margin-top:8px">
+                        <div class="compare-mini-bar" style="width:0%" data-width="${barW}%"></div>
+                    </div>
+                </div>
+            </div>`;
+
+        // Summary table row
+        tbody.innerHTML += `
+            <tr ${isTop ? 'class="top-row"' : ''}>
+                <td style="font-family:var(--sans);font-weight:700;color:${isTop?'var(--accent)':'var(--text)'}">${info.label} ${isTop?'★':''}</td>
+                <td style="font-family:var(--mono);font-size:11px;color:var(--text-3)">${info.desc}</td>
+                <td style="font-family:var(--sans);font-weight:600;color:var(--text)">${res.top_class}</td>
+                <td style="font-family:var(--mono);font-weight:700;color:var(--text)">${pct}%</td>
+                <td><div class="bar-wrap"><div class="bar-fill" style="width:0%" data-width="${barW}%"></div></div></td>
+            </tr>`;
+    });
+
+    // Animate bars
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.compare-mini-bar[data-width], #compareSummaryTbody .bar-fill[data-width]').forEach(el => {
+            el.style.width = el.dataset.width;
+        });
+    });
+
+    setTimeout(() => compareResults.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+
+// Compare reset
+document.getElementById('compareResetBtn')?.addEventListener('click', () => {
+    compareResults.style.display = 'none';
+    if (compareInput) compareInput.value = '';
+    const hint = document.getElementById('compareHint');
+    if (hint) hint.textContent = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+});

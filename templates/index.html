@@ -11,267 +11,494 @@
 </head>
 <body>
 
-    <!-- AMBIENT BACKGROUND -->
-    <div class="ambient-bg">
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="grid-overlay"></div>
+<div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="grid-overlay"></div>
+</div>
+
+<!-- HEADER -->
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <span class="logo-text">ClinicalX</span>
+            <span class="logo-badge">v2.1</span>
+        </div>
+        <nav class="header-nav">
+            <span class="nav-tag">DenseNet121</span>
+            <span class="nav-tag">Grad-CAM</span>
+            <span class="nav-tag">PSPNet Seg</span>
+            <div class="status-dot-wrap">
+                <span class="status-dot"></span>
+                <span class="status-label">Model Ready</span>
+            </div>
+        </nav>
+    </div>
+</header>
+
+<!-- TAB BAR -->
+<div class="tab-bar">
+    <div class="tab-bar-inner">
+        <button class="tab active" data-tab="analyse">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Analyse
+        </button>
+        <button class="tab" data-tab="compare">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/></svg>
+            Compare
+        </button>
+        <button class="tab" data-tab="batch">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" stroke-width="1.5"/><polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.5"/><line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="1.5"/><line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="1.5"/></svg>
+            Batch
+            <span class="tab-badge" id="batchBadge" style="display:none">0</span>
+        </button>
+        <button class="tab" data-tab="history">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><polyline points="12 6 12 12 16 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            History
+            <span class="tab-badge" id="historyBadge" style="display:none">0</span>
+        </button>
+    </div>
+</div>
+
+<main class="main">
+
+<!-- ═══════════════════ TAB: ANALYSE ═══════════════════ -->
+<div class="tab-page active" id="tab-analyse">
+
+    <section class="hero">
+        <div class="hero-eyebrow">Chest Pathology Detection</div>
+        <h1 class="hero-title">AI-Powered<br><span class="hero-accent">X-Ray Analysis</span></h1>
+        <p class="hero-sub">Upload a chest X-ray (JPG, PNG, or DICOM) to detect 18 pathologies with Grad-CAM heatmaps and anatomical segmentation overlays.</p>
+    </section>
+
+    <!-- MODEL SELECTOR -->
+    <div class="model-selector">
+        <div class="ms-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5z" stroke="currentColor" stroke-width="1.5"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="1.5"/></svg>
+            Select Model
+        </div>
+        <div class="ms-cards" id="modelCards">
+            {% for id, m in models.items() %}
+            <button class="ms-card {% if id == 'all' %}active{% endif %}" data-model="{{ id }}">
+                <span class="ms-card-label">{{ m.label }}</span>
+                <span class="ms-card-desc">{{ m.desc }}</span>
+            </button>
+            {% endfor %}
+        </div>
     </div>
 
-    <!-- HEADER -->
-    <header class="header">
-        <div class="header-inner">
-            <div class="logo">
-                <div class="logo-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-                        <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-                        <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-                    </svg>
-                </div>
-                <span class="logo-text">ClinicalX</span>
-                <span class="logo-badge">v2.1</span>
+    <!-- UPLOAD ZONE -->
+    <section class="upload-section">
+        <div class="upload-zone" id="uploadZone">
+            <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.dcm" hidden>
+            <div class="upload-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
             </div>
-            <nav class="header-nav">
-                <span class="nav-tag">DenseNet121</span>
-                <span class="nav-tag">Grad-CAM</span>
-                <span class="nav-tag">PSPNet Seg</span>
-                <div class="status-dot-wrap">
-                    <span class="status-dot"></span>
-                    <span class="status-label">Model Ready</span>
-                </div>
-            </nav>
+            <p class="upload-title">Drop your X-ray here</p>
+            <p class="upload-sub">JPG · PNG · DICOM &nbsp;·&nbsp; Max 50 MB</p>
+            <button class="btn-upload" id="selectFileBtn">Select File</button>
+            <div class="upload-hint" id="uploadHint"></div>
         </div>
-    </header>
+    </section>
 
-    <!-- MAIN -->
-    <main class="main">
+    <!-- LOADER -->
+    <div class="loader-wrap" id="loaderWrap" style="display:none">
+        <div class="loader-ring"></div>
+        <div class="loader-text"><span id="loaderStep">Preprocessing image…</span></div>
+        <div class="loader-steps">
+            <div class="lstep active" id="ls1">De-identify</div>
+            <div class="lstep" id="ls2">Normalize</div>
+            <div class="lstep" id="ls3">Inference</div>
+            <div class="lstep" id="ls4">Grad-CAM</div>
+        </div>
+    </div>
 
-        <!-- HERO -->
-        <section class="hero">
-            <div class="hero-eyebrow">Chest Pathology Detection</div>
-            <h1 class="hero-title">AI-Powered<br><span class="hero-accent">X-Ray Analysis</span></h1>
-            <p class="hero-sub">Upload a chest X-ray (JPG, PNG, or DICOM) to detect 18 pathologies with Grad-CAM heatmaps and anatomical segmentation overlays.</p>
-        </section>
+    <!-- RESULTS -->
+    <section class="results" id="resultsSection" style="display:none">
 
-        <!-- UPLOAD ZONE -->
-        <section class="upload-section">
-            <div class="upload-zone" id="uploadZone">
-                <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.dcm" hidden>
-                <div class="upload-icon">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-                        <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    </svg>
+        <div class="alert-banner" id="alertBanner" style="display:none"></div>
+
+        <div class="results-top">
+            <div class="meta-card">
+                <div class="meta-label">File</div>
+                <div class="meta-value" id="filename">—</div>
+                <div class="meta-sub" id="modelUsed">—</div>
+                <div class="meta-row">
+                    <div class="meta-chip"><span class="chip-label">Preprocess</span><span class="chip-val" id="preprocessTime">—</span></div>
+                    <div class="meta-chip"><span class="chip-label">Inference</span><span class="chip-val" id="inferenceTime">—</span></div>
+                    <div class="meta-chip"><span class="chip-label">Total</span><span class="chip-val" id="totalTime">—</span></div>
                 </div>
-                <p class="upload-title">Drop your X-ray here</p>
-                <p class="upload-sub">JPG · PNG · DICOM &nbsp;·&nbsp; Max 50 MB</p>
-                <button class="btn-upload" id="selectFileBtn">Select File</button>
-                <div class="upload-hint" id="uploadHint"></div>
             </div>
-        </section>
-
-        <!-- LOADING -->
-        <div class="loader-wrap" id="loaderWrap" style="display:none">
-            <div class="loader-ring"></div>
-            <div class="loader-text">
-                <span id="loaderStep">Preprocessing image…</span>
-            </div>
-            <div class="loader-steps">
-                <div class="lstep active" id="ls1">De-identify</div>
-                <div class="lstep" id="ls2">Normalize</div>
-                <div class="lstep" id="ls3">Inference</div>
-                <div class="lstep" id="ls4">Grad-CAM</div>
+            <div class="top-pred-card">
+                <div class="tp-label">Top Prediction</div>
+                <div class="tp-pathology" id="topPathology">—</div>
+                <div class="tp-bar-wrap"><div class="tp-bar" id="topBar"></div></div>
+                <div class="tp-confidence" id="topConfidence">—%</div>
+                <div class="tp-note">Sigmoid confidence · Multi-label model</div>
             </div>
         </div>
 
-        <!-- RESULTS -->
-        <section class="results" id="resultsSection" style="display:none">
-
-            <!-- ALERT BANNER -->
-            <div class="alert-banner" id="alertBanner" style="display:none"></div>
-
-            <!-- TOP ROW: meta + top prediction -->
-            <div class="results-top">
-                <!-- File meta -->
-                <div class="meta-card">
-                    <div class="meta-label">File</div>
-                    <div class="meta-value" id="filename">—</div>
-                    <div class="meta-row">
-                        <div class="meta-chip">
-                            <span class="chip-label">Preprocess</span>
-                            <span class="chip-val" id="preprocessTime">—</span>
-                        </div>
-                        <div class="meta-chip">
-                            <span class="chip-label">Inference</span>
-                            <span class="chip-val" id="inferenceTime">—</span>
-                        </div>
-                        <div class="meta-chip">
-                            <span class="chip-label">Total</span>
-                            <span class="chip-val" id="totalTime">—</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Top prediction -->
-                <div class="top-pred-card">
-                    <div class="tp-label">Top Prediction</div>
-                    <div class="tp-pathology" id="topPathology">—</div>
-                    <div class="tp-bar-wrap">
-                        <div class="tp-bar" id="topBar"></div>
-                    </div>
-                    <div class="tp-confidence" id="topConfidence">—%</div>
-                    <div class="tp-note">Sigmoid confidence · Multi-label model</div>
+        <!-- IMAGE VIEWER -->
+        <div class="viewer-section">
+            <div class="section-header">
+                <span class="section-num">01</span>
+                <h2 class="section-title">Image Analysis</h2>
+                <div class="toggle-wrap">
+                    <button class="toggle-btn active" data-mode="side">Side by Side</button>
+                    <button class="toggle-btn" data-mode="overlay">Overlay</button>
                 </div>
             </div>
-
-            <!-- IMAGE VIEWER -->
-            <div class="viewer-section">
-                <div class="section-header">
-                    <span class="section-num">01</span>
-                    <h2 class="section-title">Image Analysis</h2>
-                    <div class="toggle-wrap" id="overlayToggle">
-                        <button class="toggle-btn active" data-mode="side">Side by Side</button>
-                        <button class="toggle-btn" data-mode="overlay">Overlay</button>
+            <div class="viewer-grid" id="viewerGrid">
+                <div class="viewer-panel">
+                    <div class="panel-tag">Original X-Ray</div>
+                    <div class="img-frame"><img id="originalImg" alt="Original X-Ray" src=""></div>
+                </div>
+                <div class="viewer-panel">
+                    <div class="panel-tag">Grad-CAM Heatmap</div>
+                    <div class="img-frame heatmap-frame">
+                        <img id="heatmapImg" alt="Grad-CAM Heatmap" src="">
+                        <div class="heatmap-legend">
+                            <span class="legend-lo">Low</span>
+                            <div class="legend-bar"></div>
+                            <span class="legend-hi">High Attention</span>
+                        </div>
                     </div>
                 </div>
+            </div>
+            <div class="overlay-view" id="overlayView" style="display:none">
+                <div class="overlay-container">
+                    <img id="overlayOriginal" alt="Original" src="">
+                    <img id="overlayHeatmap" alt="Heatmap Overlay" src="" class="overlay-img">
+                    <input type="range" class="opacity-slider" id="opacitySlider" min="0" max="100" value="50">
+                    <div class="slider-label">Heatmap Opacity</div>
+                </div>
+            </div>
+        </div>
 
-                <div class="viewer-grid" id="viewerGrid">
+        <!-- SEGMENTATION -->
+        <div class="viewer-section" id="segSection" style="display:none">
+            <div class="section-header">
+                <span class="section-num">02</span>
+                <h2 class="section-title">Anatomical Segmentation</h2>
+                <div class="toggle-wrap">
+                    <button class="toggle-btn active" id="segRunBtn">Run Segmentation</button>
+                </div>
+            </div>
+            <div class="seg-controls" id="segControls" style="display:none">
+                <div class="seg-ctrl-row">
+                    <div class="seg-ctrl-item">
+                        <label class="threshold-label">Threshold: <span id="segThreshVal">50%</span></label>
+                        <input type="range" id="segThreshSlider" min="10" max="90" value="50" class="thresh-slider">
+                    </div>
+                    <button class="toggle-btn active" id="rerunSegBtn" style="margin-left:auto">Re-run</button>
+                </div>
+                <div class="seg-struct-grid" id="segStructGrid"></div>
+            </div>
+            <div class="seg-loader" id="segLoader" style="display:none">
+                <div class="loader-ring" style="width:36px;height:36px;border-width:2px"></div>
+                <span id="segLoaderText">Loading PSPNet weights (first run ~80 MB)…</span>
+            </div>
+            <div id="segResultsWrap" style="display:none">
+                <div class="viewer-grid">
                     <div class="viewer-panel">
                         <div class="panel-tag">Original X-Ray</div>
-                        <div class="img-frame">
-                            <img id="originalImg" alt="Original X-Ray" src="">
-                        </div>
+                        <div class="img-frame"><img id="segOriginalImg" alt="Original" src=""></div>
                     </div>
                     <div class="viewer-panel">
-                        <div class="panel-tag">Grad-CAM Heatmap</div>
-                        <div class="img-frame heatmap-frame">
-                            <img id="heatmapImg" alt="Grad-CAM Heatmap" src="">
-                            <div class="heatmap-legend">
-                                <span class="legend-lo">Low</span>
-                                <div class="legend-bar"></div>
-                                <span class="legend-hi">High Attention</span>
-                            </div>
-                        </div>
+                        <div class="panel-tag">Segmentation Overlay</div>
+                        <div class="img-frame"><img id="segOverlayImg" alt="Segmentation" src=""></div>
                     </div>
                 </div>
+                <div class="seg-legend-wrap" id="segLegendWrap"></div>
+            </div>
+        </div>
 
-                <!-- Overlay mode (hidden by default) -->
-                <div class="overlay-view" id="overlayView" style="display:none">
-                    <div class="overlay-container">
-                        <img id="overlayOriginal" alt="Original" src="">
-                        <img id="overlayHeatmap" alt="Heatmap Overlay" src="" class="overlay-img">
-                        <input type="range" class="opacity-slider" id="opacitySlider" min="0" max="100" value="50">
-                        <div class="slider-label">Heatmap Opacity</div>
-                    </div>
+        <!-- PATHOLOGY TABLE -->
+        <div class="table-section">
+            <div class="section-header">
+                <span class="section-num" id="pathNumLabel">03</span>
+                <h2 class="section-title">All Pathologies</h2>
+                <div class="threshold-wrap">
+                    <label class="threshold-label" for="threshSlider">Threshold: <span id="threshVal">0%</span></label>
+                    <input type="range" id="threshSlider" min="0" max="50" value="0" class="thresh-slider">
                 </div>
             </div>
-
-            <!-- SEGMENTATION PANEL -->
-            <div class="viewer-section" id="segSection" style="display:none">
-                <div class="section-header">
-                    <span class="section-num">02</span>
-                    <h2 class="section-title">Anatomical Segmentation</h2>
-                    <div class="toggle-wrap">
-                        <button class="toggle-btn active" id="segRunBtn">Run Segmentation</button>
-                    </div>
-                </div>
-
-                <!-- Threshold + structure filter -->
-                <div class="seg-controls" id="segControls" style="display:none">
-                    <div class="seg-ctrl-row">
-                        <div class="seg-ctrl-item">
-                            <label class="threshold-label">Threshold: <span id="segThreshVal">50%</span></label>
-                            <input type="range" id="segThreshSlider" min="10" max="90" value="50" class="thresh-slider">
-                        </div>
-                        <button class="toggle-btn active" id="rerunSegBtn" style="margin-left:auto">Re-run</button>
-                    </div>
-                    <!-- Structure toggles -->
-                    <div class="seg-struct-grid" id="segStructGrid"></div>
-                </div>
-
-                <!-- Loader for seg -->
-                <div class="seg-loader" id="segLoader" style="display:none">
-                    <div class="loader-ring" style="width:36px;height:36px;border-width:2px"></div>
-                    <span id="segLoaderText">Loading PSPNet weights (first run ~80 MB)…</span>
-                </div>
-
-                <!-- Segmentation results -->
-                <div id="segResultsWrap" style="display:none">
-                    <div class="viewer-grid">
-                        <div class="viewer-panel">
-                            <div class="panel-tag">Original X-Ray</div>
-                            <div class="img-frame"><img id="segOriginalImg" alt="Original" src=""></div>
-                        </div>
-                        <div class="viewer-panel">
-                            <div class="panel-tag">Segmentation Overlay</div>
-                            <div class="img-frame">
-                                <img id="segOverlayImg" alt="Segmentation" src="">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Legend + coverage table -->
-                    <div class="seg-legend-wrap" id="segLegendWrap"></div>
-                </div>
+            <div class="table-wrap">
+                <table class="pred-table">
+                    <thead>
+                        <tr>
+                            <th class="th-rank">#</th>
+                            <th>Pathology</th>
+                            <th class="th-prob">Probability</th>
+                            <th class="th-pct">Confidence</th>
+                            <th class="th-bar">Visualization</th>
+                        </tr>
+                    </thead>
+                    <tbody id="predTbody"></tbody>
+                </table>
             </div>
+        </div>
 
-            <!-- PATHOLOGY TABLE -->
-            <div class="table-section">
-                <div class="section-header">
-                    <span class="section-num" id="pathNumLabel">02</span>
-                    <h2 class="section-title">All Pathologies</h2>
-                    <div class="threshold-wrap">
-                        <label class="threshold-label" for="threshSlider">Threshold: <span id="threshVal">0%</span></label>
-                        <input type="range" id="threshSlider" min="0" max="50" value="0" class="thresh-slider">
-                    </div>
-                </div>
+        <!-- ACTIONS -->
+        <div class="actions-row">
+            <button class="btn-action btn-primary" id="downloadReportBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="7 10 12 15 17 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Download PDF Report
+            </button>
+            <button class="btn-action btn-secondary" id="resetBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><polyline points="1 4 1 10 7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Analyse Another
+            </button>
+        </div>
 
-                <div class="table-wrap">
-                    <table class="pred-table" id="predTable">
-                        <thead>
-                            <tr>
-                                <th class="th-rank">#</th>
-                                <th>Pathology</th>
-                                <th class="th-prob">Probability</th>
-                                <th class="th-pct">Confidence</th>
-                                <th class="th-bar">Visualization</th>
-                            </tr>
-                        </thead>
-                        <tbody id="predTbody"></tbody>
-                    </table>
-                </div>
+        <div class="disclaimer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="8" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="12" y1="16" x2="12.01" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            For research and educational purposes only. Not a substitute for clinical diagnosis.
+        </div>
+
+    </section>
+</div>
+
+<!-- ═══════════════════ TAB: COMPARE ═══════════════════ -->
+<div class="tab-page" id="tab-compare">
+
+    <section class="hero">
+        <div class="hero-eyebrow">Multi-Model Comparison</div>
+        <h1 class="hero-title">Compare <span class="hero-accent">All 4 Models</span></h1>
+        <p class="hero-sub">Upload one X-ray and run it through all 4 pretrained weight sets simultaneously. See how training data affects predictions side by side.</p>
+    </section>
+
+    <!-- COMPARE UPLOAD ZONE -->
+    <div class="upload-zone" id="compareUploadZone" style="margin-bottom:24px">
+        <input type="file" id="compareFileInput" accept=".jpg,.jpeg,.png,.dcm" hidden>
+        <div class="upload-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+        </div>
+        <p class="upload-title">Drop your X-ray here</p>
+        <p class="upload-sub">All 4 models will analyse the same image</p>
+        <button class="btn-upload" id="compareSelectBtn">Select File</button>
+        <div class="upload-hint" id="compareHint"></div>
+    </div>
+
+    <!-- COMPARE LOADER -->
+    <div class="loader-wrap" id="compareLoader" style="display:none">
+        <div class="loader-ring"></div>
+        <div class="loader-text"><span id="compareLoaderText">Running all 4 models…</span></div>
+        <div class="loader-steps">
+            <div class="lstep active" id="cls1">All Datasets</div>
+            <div class="lstep" id="cls2">CheXpert</div>
+            <div class="lstep" id="cls3">NIH</div>
+            <div class="lstep" id="cls4">MIMIC NB</div>
+        </div>
+    </div>
+
+    <!-- COMPARE RESULTS -->
+    <div id="compareResults" style="display:none">
+
+        <!-- Original image -->
+        <div class="table-section" style="margin-bottom:16px">
+            <div class="section-header">
+                <span class="section-num">01</span>
+                <h2 class="section-title">Original X-Ray</h2>
             </div>
+            <div class="img-frame" style="max-width:260px;margin:0 auto">
+                <img id="compareOriginalImg" alt="Original" src="">
+            </div>
+        </div>
 
-            <!-- ACTIONS -->
-            <div class="actions-row">
-                <button class="btn-action btn-primary" id="downloadReportBtn">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="7 10 12 15 17 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                    Download PDF Report
+        <!-- 4 model cards -->
+        <div class="section-header" style="margin-bottom:12px">
+            <span class="section-num">02</span>
+            <h2 class="section-title">Model Results</h2>
+        </div>
+        <div class="compare-grid" id="compareGrid"></div>
+
+        <!-- Summary table -->
+        <div class="table-section" style="margin-top:16px">
+            <div class="section-header">
+                <span class="section-num">03</span>
+                <h2 class="section-title">Top Predictions Summary</h2>
+            </div>
+            <div class="table-wrap">
+                <table class="pred-table">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>Training Data</th>
+                            <th>Top Pathology</th>
+                            <th class="th-pct">Confidence</th>
+                            <th class="th-bar">Bar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="compareSummaryTbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="actions-row" style="margin-top:16px">
+            <button class="btn-action btn-secondary" id="compareResetBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><polyline points="1 4 1 10 7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Compare Another Image
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- ═══════════════════ TAB: BATCH ═══════════════════ -->
+<div class="tab-page" id="tab-batch">
+
+    <section class="hero">
+        <div class="hero-eyebrow">Batch Processing</div>
+        <h1 class="hero-title">Analyse <span class="hero-accent">Multiple X-Rays</span></h1>
+        <p class="hero-sub">Upload up to 10 chest X-ray files at once. All files are processed with the selected model and results are shown in a summary table with CSV export.</p>
+    </section>
+
+    <!-- BATCH MODEL SELECTOR -->
+    <div class="model-selector">
+        <div class="ms-label">Select Model for Batch</div>
+        <div class="ms-cards" id="batchModelCards">
+            {% for id, m in models.items() %}
+            <button class="ms-card {% if id == 'all' %}active{% endif %}" data-model="{{ id }}">
+                <span class="ms-card-label">{{ m.label }}</span>
+                <span class="ms-card-desc">{{ m.desc }}</span>
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- BATCH UPLOAD ZONE -->
+    <div class="upload-zone" id="batchUploadZone" style="margin-bottom:24px">
+        <input type="file" id="batchFileInput" accept=".jpg,.jpeg,.png,.dcm" multiple hidden>
+        <div class="upload-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" stroke-width="1.5"/>
+                <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="12" y1="18" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="9" y1="15" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="15" y1="15" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <p class="upload-title">Drop multiple X-rays here</p>
+        <p class="upload-sub">Up to 10 files · JPG · PNG · DICOM · Max 50 MB each</p>
+        <button class="btn-upload" id="batchSelectBtn">Select Files</button>
+        <div class="upload-hint" id="batchHint"></div>
+    </div>
+
+    <!-- FILE QUEUE -->
+    <div id="batchQueueWrap" style="display:none">
+        <div class="section-header" style="margin-bottom:12px">
+            <span class="section-num">01</span>
+            <h2 class="section-title">File Queue</h2>
+            <button class="btn-action btn-primary" id="runBatchBtn" style="margin-left:auto">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
+                Run Batch
+            </button>
+        </div>
+        <div id="batchFileList" class="batch-file-list"></div>
+    </div>
+
+    <!-- BATCH LOADER -->
+    <div class="loader-wrap" id="batchLoader" style="display:none">
+        <div class="loader-ring"></div>
+        <div class="loader-text"><span id="batchLoaderText">Processing files…</span></div>
+    </div>
+
+    <!-- BATCH RESULTS -->
+    <div id="batchResults" style="display:none">
+        <div class="table-section">
+            <div class="section-header">
+                <span class="section-num">02</span>
+                <h2 class="section-title">Results</h2>
+                <button class="btn-action btn-secondary" id="exportCsvBtn" style="margin-left:auto;padding:7px 14px;font-size:12px">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="7 10 12 15 17 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    Export CSV
                 </button>
-                <button class="btn-action btn-secondary" id="resetBtn">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><polyline points="1 4 1 10 7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                    Analyse Another
+            </div>
+            <div class="table-wrap">
+                <table class="pred-table">
+                    <thead>
+                        <tr>
+                            <th class="th-rank">#</th>
+                            <th>Filename</th>
+                            <th>Top Pathology</th>
+                            <th class="th-pct">Confidence</th>
+                            <th>Alert</th>
+                            <th>Preview</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchTbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="actions-row">
+            <button class="btn-action btn-secondary" id="batchResetBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><polyline points="1 4 1 10 7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Process Another Batch
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- ═══════════════════ TAB: HISTORY ═══════════════════ -->
+<div class="tab-page" id="tab-history">
+
+    <section class="hero">
+        <div class="hero-eyebrow">Session History</div>
+        <h1 class="hero-title">Recent <span class="hero-accent">Analyses</span></h1>
+        <p class="hero-sub">Last 10 analyses from this session. Resets when the server restarts.</p>
+    </section>
+
+    <div class="table-section">
+        <div class="section-header">
+            <span class="section-num">01</span>
+            <h2 class="section-title">Analysis History</h2>
+            <div style="margin-left:auto;display:flex;gap:8px">
+                <button class="btn-action btn-secondary" id="refreshHistoryBtn" style="padding:7px 14px;font-size:12px">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><polyline points="1 4 1 10 7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    Refresh
+                </button>
+                <button class="btn-action btn-secondary" id="clearHistoryBtn" style="padding:7px 14px;font-size:12px;color:var(--warn);border-color:rgba(255,107,107,0.3)">
+                    Clear
                 </button>
             </div>
-
-            <!-- DISCLAIMER -->
-            <div class="disclaimer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="8" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="12" y1="16" x2="12.01" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                For research and educational purposes only. Not a substitute for clinical diagnosis.
+        </div>
+        <div id="historyContent">
+            <div class="empty-state">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" opacity=".25"/><polyline points="12 6 12 12 16 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".25"/></svg>
+                <p>No analyses yet. Go to the Analyse tab and upload an X-ray.</p>
             </div>
+        </div>
+    </div>
 
-        </section>
+</div>
 
-    </main>
+</main>
 
-    <footer class="footer">
-        <span>ClinicalX v2.1 © 2025</span>
-        <span class="footer-sep">·</span>
-        <span>TorchXRayVision · DenseNet121 · Grad-CAM · PSPNet Segmentation</span>
-    </footer>
+<footer class="footer">
+    <span>ClinicalX v2.1 © 2025</span>
+    <span class="footer-sep">·</span>
+    <span>TorchXRayVision · DenseNet121 · Grad-CAM · PSPNet Segmentation</span>
+</footer>
 
-    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>
